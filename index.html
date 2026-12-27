@@ -62,7 +62,7 @@ li button{border:0;background:none;color:var(--mut);padding:6px}
 <script>
 const A={clases:'Clases',trabajo:'Trabajo',proyectos:'Proyectos',casa:'Casa'};
 const $=id=>document.getElementById(id);
-let tareas=[],filtro='todo',col=null;
+let tareas=[],filtro='todo',col=null,editando=null;
 for(const k in A)$('area').add(new Option(A[k],k));
 const hoy=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const mas7=()=>new Date(Date.parse(hoy())+7*864e5).toISOString().slice(0,10);
@@ -83,14 +83,15 @@ function pintar(){
     const g=v.filter(t=>grupo(t)==i);if(!g.length)return;
     const ul=el('ul');
     g.forEach(t=>{
-      const li=el('li'),c=el('input'),sp=el('span',t.titulo),x=el('button','Borrar');
+      const li=el('li'),c=el('input'),sp=el('span',t.titulo),x=el('button','Borrar'),ed=el('button','Editar');
+      ed.onclick=()=>{editando=t.id;$('titulo').value=t.titulo;$('area').value=t.area;$('fecha').value=t.fecha;$('btn').textContent='Guardar';$('titulo').focus()};
       li.style.setProperty('--c',`var(--${A[t.area]?t.area:'ink'})`);
       if(t.hecha)li.className='ok';
       c.type='checkbox';c.checked=t.hecha;c.setAttribute('aria-label','Hecha: '+t.titulo);
       c.onchange=()=>{t.hecha=c.checked;guardar(t);pintar()};
       sp.append(el('small',(A[t.area]||'')+(t.fecha?', '+t.fecha.split('-').reverse().join('/'):'')));
-      x.onclick=()=>{if(x.textContent=='Borrar'){x.textContent='¿Seguro?';return}tareas=tareas.filter(o=>o!==t);borrar(t);pintar()};
-      li.append(c,sp,x);ul.append(li)});
+      x.onclick=()=>{if(x.textContent=='Borrar'){x.textContent='¿Seguro?';setTimeout(()=>x.textContent='Borrar',3000);return}if(editando==t.id)soltar();tareas=tareas.filter(o=>o!==t);borrar(t);pintar()};
+      li.append(c,sp,ed,x);ul.append(li)});
     out.push(el('h2',n),ul)});
   if(!out.length)out.push(el('p','Nada anotado aquí. Escribe tu primera tarea arriba.'));
   $('lista').replaceChildren(...out)}
@@ -98,9 +99,13 @@ const local=()=>{try{localStorage.setItem('org',JSON.stringify(tareas))}catch(e)
 const fallo=()=>$('estado').textContent='No se pudo guardar el último cambio. Revisa tu conexión y repítelo.';
 function guardar(t){if(!col)return local();const{id,...d}=t;col.doc(id).set(d).catch(fallo)}
 function borrar(t){if(!col)return local();col.doc(t.id).delete().catch(fallo)}
+function soltar(){editando=null;$('form').reset();$('btn').textContent='Agregar'}
 $('form').onsubmit=e=>{e.preventDefault();const titulo=$('titulo').value.trim();if(!titulo)return;
-  const t={id:'t'+Date.now(),titulo,area:$('area').value,fecha:$('fecha').value,hecha:false};
-  tareas.push(t);guardar(t);if(filtro!='todo')filtro=t.area;$('titulo').value='';pintar()};
+  let t=tareas.find(o=>o.id==editando);
+  if(!t){t={id:'t'+Date.now(),hecha:false};tareas.push(t)}
+  Object.assign(t,{titulo,area:$('area').value,fecha:$('fecha').value});
+  guardar(t);if(filtro!='todo')filtro=t.area;
+  const a=t.area;soltar();$('area').value=a;pintar()};
 function listo(msg){$('estado').textContent=msg;$('btn').disabled=false;pintar()}
 function modoLocal(){try{tareas=JSON.parse(localStorage.getItem('org'))||[]}catch(e){}listo('Tus tareas se guardan solo en este navegador.')}
 (async()=>{
